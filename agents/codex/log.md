@@ -2,3 +2,4 @@
 
 - 2026-12-10 · dashboard and provider-switching Chat frontend, wired to Claude's SSE contract · local `codex/workspace-chat`.
 - 2026-12-10 · desktop-style workspace, shared Quick chat, animated usage meters, and workspace sign-in · `codex/workspace-chat`.
+- 2026-12-10 · refined orb waves, bubbles, and drain motion · `codex/workspace-chat`.

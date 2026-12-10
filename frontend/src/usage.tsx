@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { ArrowUpRight, CodeXml, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { Modal } from './ui'
 
@@ -43,10 +43,30 @@ export function LiquidMeter({ provider, used, budget, compactMode = false }: {
 }) {
   const configured = !!budget
   const consumed = used ?? 0
-  const remaining = budget ? Math.ceil(Math.max(0, budget - consumed) / budget * 100) : 0
+  const percent = budget ? Math.max(0, budget - consumed) / budget * 100 : 0
+  const remaining = Math.ceil(percent)
   const low = configured && remaining <= 20
+  const surface = useRef<HTMLDivElement>(null)
+  const previousLevel = useRef(percent)
   const Icon = provider.id.includes('claude') ? Sparkles : CodeXml
-  const style = { '--fill': `${remaining}%` } as CSSProperties
+  const style = { '--fill': `${percent}%` } as CSSProperties
+
+  useEffect(() => {
+    const change = percent - previousLevel.current
+    previousLevel.current = percent
+    if (!change || !surface.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const tilt = Math.sign(change) * Math.min(11, 3.5 + Math.abs(change) * .32)
+    const animation = surface.current.animate([
+      { rotate: '0deg' },
+      { rotate: `${tilt}deg`, offset: .23 },
+      { rotate: `${tilt * -.4}deg`, offset: .52 },
+      { rotate: `${tilt * .16}deg`, offset: .76 },
+      { rotate: '0deg' },
+    ], { duration: 1350, easing: 'ease-in-out' })
+    return () => animation.cancel()
+  }, [percent])
+
   return <div className={`usage-meter ${provider.id.includes('claude') ? 'usage-warm' : 'usage-cool'} ${compactMode ? 'usage-meter-compact' : ''}`}>
     <div className="orb-frame">
       <div className={`liquid-orb ${!remaining ? 'orb-empty' : ''}`} style={style}
@@ -54,8 +74,13 @@ export function LiquidMeter({ provider, used, budget, compactMode = false }: {
         aria-valuemin={configured ? 0 : undefined} aria-valuemax={configured ? 100 : undefined} aria-valuenow={configured ? remaining : undefined}
         aria-valuetext={configured ? `${remaining}% remaining, ${numbers.format(consumed)} of ${numbers.format(budget)} tokens used` : undefined}>
         <div className="orb-liquid" aria-hidden="true">
-          <div className="orb-wave orb-wave-back" /><div className="orb-wave orb-wave-front" />
-          <div className="orb-bubbles" />
+          <div className="orb-surface" ref={surface}>
+            <div className="orb-wave orb-wave-back" />
+            <div className="orb-wave orb-wave-front">
+              <div className="orb-current" />
+              <div className="orb-bubbles"><i /><i /><i /></div>
+            </div>
+          </div>
         </div>
         <div className="orb-reflection" aria-hidden="true" />
       </div>
