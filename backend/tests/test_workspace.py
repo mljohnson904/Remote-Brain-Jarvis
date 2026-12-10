@@ -84,6 +84,9 @@ def test_board_edits_by_agents_show_up(client):
     """An agent marking an entry done by hand (no dashboard) shows as completed; the format example doesn't parse."""
     add_project(client)
     board = client.root / "agents" / "HANDOFF.md"
+    # An entry written by hand, the way an agent does, with no bold title, Next or Ref lines.
+    text = board.read_text()
+    board.write_text(text.replace("\n---\n", "\n---\n\n## 2026-12-09 · claude → codex · open\nPlease check the synthetic thing. More detail.\n", 1))
     w = client.get("/api/v1/workspace").json()
     assert w["handoffs"] and all(h["from"] in ("codex", "claude") for h in w["handoffs"])
     assert not any("YYYY" in h["createdAt"] for h in w["handoffs"])
