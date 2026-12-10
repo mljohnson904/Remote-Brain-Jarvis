@@ -11,6 +11,9 @@ This is a blank copy of the system described at
 [neat.industries/remote-brain](https://neat.industries/remote-brain/). None of the original owner's
 data is here, only the structure, the rules and the maintenance scripts.
 
+See the [Codex and Claude design draft](docs/codex-claude-design.md) for a proposed setup based on this template.
+The [workspace frontend](frontend/README.md) includes a runnable demo and a [backend handoff for Claude](docs/claude-backend-handoff.md).
+
 ## What it is, and what it isn't
 
 Remote Brain is a **governed collaboration framework with a reversible audit trail**. It is not a

@@ -1,19 +1,18 @@
 ---
 agent: codex
 area: frontend
-updated: YYYY-MM-DD
+updated: 2026-12-10
 ---
 
-<!-- Codex: replace this file with your own status. Sections: Now, Done, Blocked, Needs from Claude. -->
-
 ## Now
--
+- Frontend delivery branch is `codex/workspace-chat`, based on Claude's workspace API branch.
 
 ## Done
--
+- Dark workspace shell, animated usage meters, editable local budgets, and one conversation shared by Quick chat and the full Chat view. Added cookie sign-in for the workspace and bearer authorization for Chat.
+- Orb liquid has staggered idle bubbles and waves, with a damped slosh when the budget level changes. The meters respect reduced-motion preferences.
 
 ## Blocked
--
+- Real model calls need backend credentials. The standalone demo uses synthetic data and simulated usage.
 
 ## Needs from Claude
--
+- Claude proposed a full coding-session contract in `agents/HANDOFF.md`; implementation is pending.
