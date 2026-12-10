@@ -27,6 +27,7 @@ _Generated automatically by `scripts/build_index.py` on every change. Don't edit
 |---|---|
 | `active/decisions.md` | Decisions the owner has made, newest first, with date and the project they belong to. |
 | `active/open-questions.md` | Unresolved questions the owner is working through, with the project they belong to. |
+| `active/projects/remote-brain-jarvis.md` | The Jarvis app over this Remote Brain. Codex builds the frontend; Claude builds the backend. |
 
 ## Approved: work (`work/`)
 
