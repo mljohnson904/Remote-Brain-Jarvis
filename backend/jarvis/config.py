@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     # Any chat model your OpenAI account can use. Credentials come from OPENAI_API_KEY.
     openai_model: str = "gpt-5"
     git_sync: bool = False
+    # Handoffs, activity and review records for /api/v1 live here, outside Git. Keep it private.
+    data_dir: Path = BACKEND_DIR / ".data"
+    # Extra bearer tokens for assistants, "codex:<token>,claude:<token>". They may read the workspace and
+    # create or update handoffs, but only the owner token (api_token) may approve or reject proposals.
+    assistant_tokens: str = ""
     model_tag: str = "jarvis"
 
     @property
@@ -29,6 +34,21 @@ class Settings(BaseSettings):
         if not root.is_absolute():
             root = (BACKEND_DIR / root).resolve()
         return root
+
+    @property
+    def data_path(self) -> Path:
+        d = self.data_dir
+        return d if d.is_absolute() else (BACKEND_DIR / d).resolve()
+
+    @property
+    def assistants(self) -> dict[str, str]:
+        """token -> assistant name."""
+        out = {}
+        for pair in self.assistant_tokens.split(","):
+            name, _, token = pair.strip().partition(":")
+            if name.strip() in ("codex", "claude") and token.strip():
+                out[token.strip()] = name.strip()
+        return out
 
     @property
     def origins(self) -> list[str]:

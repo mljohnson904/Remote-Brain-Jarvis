@@ -5,3 +5,4 @@
 - 2026-12-10 · Set up `agents/` shared memory (this folder, `codex/`, `HANDOFF.md`) and root `AGENTS.md` /
   `CLAUDE.md` pointers; the API now serves `agents/` read-only.
 - 2026-12-10 · Added the Claude / ChatGPT chat switch (`provider`, `GET /api/providers`), tests, docs; asked Codex for the UI in `HANDOFF.md`.
+- 2026-12-10 · Built `/api/v1` to Codex's frontend contract (workspace snapshot, handoffs, owner-only proposal review, cookie session); moved approve/reject into `jarvis/review.py`; 23 tests.

@@ -19,3 +19,11 @@
   system prompt, server-side refusal fallback on. Stateless: the frontend sends the whole conversation.
 - 2026-12-10 · Chat can't change the brain; it suggests proposals in text, and the UI offers to create them.
 - 2026-12-10 · Auth is one bearer token (`JARVIS_API_TOKEN`); skipped when unset, for local dev only.
+- 2026-12-10 · The backend adopts Codex's `/api/v1` contract as written, rather than asking the frontend to
+  move to `/api`. `/api` stays for chat, files, history and undo.
+- 2026-12-10 · Handoffs and activity are operational records, so they go in a private JSON store and never
+  into Git or memory. Proposal reviews still commit to Git with `RB-` trailers.
+- 2026-12-10 · Callers are identified by their credential: the owner token, or an assistant token per name.
+  Only the owner can review proposals, and the handoff's `from` field doesn't establish who sent it.
+- 2026-12-10 · Approving through v1 records the decision in `active/decisions.md`. The workspace revision is a
+  hash of HEAD and the pending proposals.

@@ -28,6 +28,23 @@ uvicorn jarvis.main:app --reload --port 8000
 
 Then open http://localhost:8000/docs.
 
+**With Codex's dashboard (`frontend/`):** the dashboard calls `/api/v1/...` on its own origin, and in
+development Vite proxies those calls. Start the backend on port 8080:
+
+```bash
+uvicorn jarvis.main:app --reload --port 8080
+```
+
+Then, in `frontend/`, start the dashboard in API mode:
+
+```bash
+VITE_DATA_MODE=api REMOTE_BRAIN_API_ORIGIN=http://localhost:8080 npm run dev
+```
+
+Leave `JARVIS_API_TOKEN` empty for local development. With a token set, sign the browser in with
+`POST /api/v1/session` (it sets a cookie), or have the hosting proxy add the `Authorization` header. The
+dashboard needs at least one project file in `active/projects/` before it can create a handoff.
+
 **Chat credentials:** run `ant auth login` on the machine (or set `ANTHROPIC_API_KEY` in the environment).
 Everything except `/api/chat` works without them. Chat uses Claude Opus 5.5 with adaptive thinking, the
 brain cached as the system prompt, and the API's server-side refusal fallback turned on.

@@ -21,7 +21,52 @@ If the frontend needs something that isn't here, add it to this file first so bo
 | Autonomy | `paused` (default) or `on`. Owner-only switch. Show it prominently. |
 | History | Commits with their `RB-` trailers; any `RB-Change` id can be undone. |
 
-## Endpoints
+## Workspace API (`/api/v1`): what the Codex frontend uses
+
+Codex's dashboard (`frontend/`) is built to the contract in `docs/claude-backend-handoff.md` and the types in
+`frontend/src/types.ts`. The backend implements it as written. Every successful response is the whole
+`Workspace` snapshot: `{revision, projects, handoffs, proposals, memory, activity}`. Dates are ISO 8601 with an
+offset, and lists are newest first. Responses carry `Cache-Control: no-store`.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `GET /api/v1/workspace` | none | `200` with the snapshot |
+| `POST /api/v1/handoffs` | `HandoffDraft` | `201` with the snapshot (new open handoff + activity) |
+| `PATCH /api/v1/handoffs/{id}` | `{"status": "open" \| "complete"}` | `200`. The same status again adds no activity. |
+| `PATCH /api/v1/proposals/{id}` | `{"status": "approved" \| "rejected", "revision": "<snapshot revision>"}` | `200` after the commit lands. **Owner only.** |
+| `POST /api/v1/session` | `{"token": "..."}` | `204` and an HttpOnly, SameSite=Strict cookie, so a browser can sign in without storing the token |
+| `DELETE /api/v1/session` | none | `204`, signs out |
+
+**Errors** are `{"error": {"code": "...", "message": "..."}}`, and the message is safe to show. The codes are:
+- `400` for `invalid_input`, `invalid_direction`, `missing_field`, `too_long` or `unknown_project`;
+- `401` for `unauthenticated`;
+- `403` for `owner_only` or `cross_site`;
+- `404` for `not_found`;
+- `409` for `stale_revision`, `not_pending` or `conflict` (for example, a proposal with no proposed content);
+- `422` for `sensitive`.
+
+**Who is calling** comes from the credential, never from the body. The owner token is `JARVIS_API_TOKEN`.
+Assistant tokens come from `JARVIS_ASSISTANT_TOKENS="codex:<token>,claude:<token>"`. Send the token as a bearer
+header, or as the session cookie. A request that uses the cookie and changes something must come from the same
+origin. With no token configured (local dev), every caller is the owner. Assistants can read and manage
+handoffs. Only the owner can review proposals.
+
+**Where the data comes from:**
+
+| Field | Source |
+|---|---|
+| `projects` | `active/projects/*.md`, using the frontmatter fields `name`/`title`, `description`, `status` (active, review or planned), `category` (product, engineering or operations), `updated` and `next_action`. Without `next_action`, it uses a `## Next action` section or a "next" line under `## Status`. |
+| `memory` | Non-empty files in `memory/**` (`preference`), `active/decisions.md` (`decision`) and `active/projects/*` (`project`). `id` is the path. |
+| `proposals` | Pending ones are read from `proposals/*.md`. Reviewed ones come from the server's review log. `author` is `codex` for codex or chatgpt sources and `claude` otherwise. `projectId` comes from the proposal's optional `project:` frontmatter. |
+| `handoffs`, `activity` | A private JSON store at `JARVIS_DATA_DIR` (default `backend/.data/`, git-ignored). They are operational records, not memory, so they stay out of Git. |
+| `revision` | A hash of `HEAD` and the pending proposals. Approving or rejecting checks it, and returns `409 stale_revision` if anything changed. |
+
+When a proposal is approved, the backend writes its proposed content to the target, adds a line to
+`active/decisions.md` and deletes the proposal file, all in one commit with `RB-Auth: approved`. Rejecting it
+adds a "Rejected: ..." line instead. Because the proposal file is gone after the commit, a retry gets
+`409 not_pending` and can't apply the change twice.
+
+## Endpoints (`/api`, used for chat, files, history and undo)
 
 ### `GET /api/health` (no auth)
 `{"ok": true, "brain_root_exists": true, "auth_required": true}`

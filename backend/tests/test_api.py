@@ -30,6 +30,8 @@ def client(tmp_path, monkeypatch):
     run(tmp_path, "git", "config", "user.email", "jarvis@example.com")
     monkeypatch.setenv("JARVIS_BRAIN_ROOT", str(tmp_path))
     monkeypatch.setenv("JARVIS_API_TOKEN", "test-token")
+    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path.parent / f"{tmp_path.name}-data"))
+    monkeypatch.setenv("JARVIS_ASSISTANT_TOKENS", "codex:codex-token,claude:claude-token")
     config.get_settings.cache_clear()
     c = TestClient(app, headers={"Authorization": "Bearer test-token"})
     c.root = tmp_path

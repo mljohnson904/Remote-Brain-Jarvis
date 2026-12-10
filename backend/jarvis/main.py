@@ -14,8 +14,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import gitops
-from .brain import Brain, BrainError, Conflict, sensitive_findings, sha as sha_of, slugify, today
+from . import gitops, review, workspace
+from .brain import Brain, BrainError, slugify, today
 from .chat import build_system, stream_chatgpt, stream_claude
 from .config import Settings, get_settings
 from .gitops import GitError
@@ -36,13 +36,20 @@ app.add_middleware(
 
 
 @app.exception_handler(BrainError)
-async def brain_error(_: Request, exc: BrainError):
+async def brain_error(request: Request, exc: BrainError):
+    if request.url.path.startswith("/api/v1/"):
+        return workspace.brain_error_v1(request, exc)
     return JSONResponse(status_code=exc.status, content={"error": type(exc).__name__.lower(), "message": str(exc)})
 
 
 @app.exception_handler(GitError)
-async def git_error(_: Request, exc: GitError):
+async def git_error(request: Request, exc: GitError):
+    if request.url.path.startswith("/api/v1/"):
+        return workspace.v1_error(500, "git", "The change couldn't be saved to the repository. Try again.")
     return JSONResponse(status_code=500, content={"error": "git", "message": str(exc)})
+
+
+workspace.install(app)
 
 
 # ---------- dependencies ----------
@@ -116,13 +123,7 @@ class ChatIn(BaseModel):
 
 
 # ---------- helpers ----------
-def _guard_sensitive(b: Brain, text: str) -> list[str]:
-    blocks, warns = sensitive_findings(b.root, text)
-    if blocks:
-        raise HTTPException(status_code=422, detail={
-            "error": "sensitive", "message": "Content looks like it holds a credential or ID number. Remove it.",
-            "findings": blocks})
-    return warns
+_guard_sensitive = review.guard_sensitive
 
 
 def _sync(s: Settings, b: Brain) -> None:
@@ -198,56 +199,18 @@ def create_proposal(body: ProposalIn, s: Settings = Depends(settings), b: Brain 
 def approve_proposal(pid: str, body: ApproveIn, s: Settings = Depends(settings), b: Brain = Depends(brain)):
     with gitops.lock():
         _sync(s, b)
-        p = b.get_proposal(pid)
-        content = body.content if body.content is not None else p.proposed_content
-        if content is None:
-            raise Conflict("This proposal has no proposed content. Send the final file content to approve it.")
-        b.check_target(p.target, p.type)
-        target_path = b.resolve(p.target)
-        if body.expected_sha and target_path.is_file():
-            if sha_of(target_path.read_text()) != body.expected_sha:
-                raise Conflict("The target changed since you looked at it. Reload and review again.")
-        warns = _guard_sensitive(b, content)
-        changed = [b.write_target(p.target, content)]
-        if body.record_decision:
-            changed.append(b.record_decision(body.project or "", p.question))
-        proposal_path = b.root / p.path
-        proposal_path.unlink()
-        rb_type = p.type if p.type in ("add", "correct", "remove", "archive", "governance") else "add"
-        sha = gitops.commit(
-            b.root, changed, removed=[proposal_path],
-            subject=f"{rb_type}: {p.question[:60]}",
-            why=f"the owner approved proposal {pid} in the Jarvis app",
-            basis=f"\"{body.note}\" (owner, {today()}, Jarvis app)" if body.note else f"owner approved {pid}, {today()}, Jarvis app",
-            trailers={"RB-Change": gitops.change_id(s.model_tag, slugify(pid)[11:41] or "approve"),
-                      "RB-Model": s.model_tag, "RB-Type": rb_type,
-                      "RB-Tier": "flag" if p.target.startswith("memory/") else "act",
-                      "RB-Basis": "verbatim" if body.note else "endorsed", "RB-Auth": "approved"},
-            sync=s.git_sync)
-    return {"approved": pid, "target": p.target, "commit": sha, "warnings": warns}
+        r = review.approve(s, b, pid, **body.model_dump())
+    r.pop("proposal")
+    return r
 
 
 @app.post("/api/proposals/{pid}/reject", dependencies=auth)
 def reject_proposal(pid: str, body: RejectIn, s: Settings = Depends(settings), b: Brain = Depends(brain)):
     with gitops.lock():
         _sync(s, b)
-        p = b.get_proposal(pid)
-        proposal_path = b.root / p.path
-        proposal_path.unlink()
-        changed = []
-        if body.record_decision:
-            reason = f" ({body.reason.strip()})" if body.reason else ""
-            changed.append(b.record_decision(body.project or "", f"Rejected: {p.question}{reason}"))
-        sha = gitops.commit(
-            b.root, changed, removed=[proposal_path],
-            subject=f"remove: reject proposal {pid[:50]}",
-            why=body.reason or "the owner rejected the proposal",
-            basis=f"owner rejected {pid}, {today()}, Jarvis app",
-            trailers={"RB-Change": gitops.change_id(s.model_tag, "reject-" + slugify(pid)[11:35]),
-                      "RB-Model": s.model_tag, "RB-Type": "remove", "RB-Tier": "act",
-                      "RB-Basis": "verbatim", "RB-Auth": "approved"},
-            sync=s.git_sync)
-    return {"rejected": pid, "commit": sha}
+        r = review.reject(s, b, pid, **body.model_dump())
+    r.pop("proposal")
+    return r
 
 
 @app.put("/api/autonomy", dependencies=auth)
