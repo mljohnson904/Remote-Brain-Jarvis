@@ -1,0 +1,6 @@
+#!/bin/sh
+# Blocks a commit whose added lines contain a credential, card number or SSN.
+# Install in a clone:  git config core.hooksPath scripts/hooks
+# Only covers commits made from a clone (e.g. Claude sessions). Writes through the
+# GitHub web UI or API connectors skip it; the CI check catches those after the push.
+exec python3 "$(git rev-parse --show-toplevel)/scripts/check_sensitive.py" --staged

@@ -1,0 +1,68 @@
+name: Maintain
+
+# Generated files only. Nothing here changes approved memory or proposals.
+# - On every change: rebuild INDEX.md and the export.
+# - Weekly (and on demand): also rebuild the review digest.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "INDEX.md"
+      - "exports/**"
+      - "reports/**"
+  schedule:
+    - cron: "37 11 * * 1"   # Mondays 11:37 UTC: digest (change to suit your time zone)
+    - cron: "13 9 * * *"    # daily 09:13 UTC: change log
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Many changes can land in quick succession; build once, from the newest commit.
+concurrency:
+  group: maintain
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # The public template itself stays clean: maintenance runs only in each owner's own copy.
+    if: github.repository != 'probablyjustJoe/remote-brain-template'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main   # Remote Brain expects its default branch to be named main
+          fetch-depth: 0   # the change log reads commit history
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Build generated files
+        run: |
+          python3 scripts/build_index.py
+          python3 scripts/build_export.py
+          python3 scripts/build_changelog.py
+          if [ "${{ github.event.schedule }}" = "37 11 * * 1" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then python3 scripts/build_digest.py; fi
+      - name: Commit if changed
+        run: |
+          if [ -z "$(git status --porcelain -- INDEX.md exports/ reports/)" ]; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add INDEX.md exports/ reports/
+          git commit -m "Rebuild generated files"
+          # Another commit may have landed while this ran: rebuild on top of it.
+          for i in 1 2 3; do
+            git push && exit 0
+            git fetch origin main
+            git reset --hard origin/main
+            python3 scripts/build_index.py
+            python3 scripts/build_export.py
+            python3 scripts/build_changelog.py
+            if [ "${{ github.event.schedule }}" = "37 11 * * 1" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then python3 scripts/build_digest.py; fi
+            git add INDEX.md exports/ reports/
+            git diff --cached --quiet && exit 0
+            git commit -m "Rebuild generated files"
+          done
+          exit 1
