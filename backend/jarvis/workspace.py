@@ -15,10 +15,10 @@ from typing import Literal
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import gitops, review
+from . import board, gitops, review
 from .brain import Brain, BrainError, NotFound, parse_frontmatter
 from .config import Settings, get_settings
-from .store import Store, new_id, now
+from .store import Store, now
 
 router = APIRouter(prefix="/api/v1", tags=["workspace (v1)"])
 
@@ -163,15 +163,33 @@ def revision(b: Brain) -> str:
     return hashlib.sha1(f"{head}|{pending}".encode()).hexdigest()[:16]
 
 
+def handoffs(b: Brain, projs: list[dict]) -> list[dict]:
+    """agents/HANDOFF.md, newest first. Python's sort is stable, so file order breaks same-day ties."""
+    items = board.parse(b.root, projs[0]["id"] if projs else "")
+    return sorted(items, key=lambda h: h["createdAt"], reverse=True)
+
+
+def board_commit(s: Settings, b: Brain, who: str, subject: str, slug: str) -> str:
+    return gitops.commit(
+        b.root, [b.root / board.BOARD], subject=f"maintain: {subject}"[:72],
+        why=f"{who} updated the handoff board in the Jarvis dashboard",
+        basis=f"{who}, {now()[:10]}, Jarvis dashboard",
+        trailers={"RB-Change": gitops.change_id(who, slug), "RB-Model": who, "RB-Type": "maintain",
+                  "RB-Tier": "act", "RB-Basis": "endorsed",
+                  "RB-Auth": "approved" if who == "owner" else "autonomous"},
+        sync=s.git_sync)
+
+
 def snapshot(b: Brain, st: Store) -> dict:
+    projs = projects(b)
     pending = [proposal_view(b, p) for p in b.list_proposals()]
     reviewed = st.load("reviews")
     pending_ids = {p["id"] for p in pending}
     proposals = pending + [r for r in reviewed if r["id"] not in pending_ids]
     return {
         "revision": revision(b),
-        "projects": projects(b),
-        "handoffs": sorted(st.load("handoffs"), key=lambda h: h["createdAt"], reverse=True),
+        "projects": projs,
+        "handoffs": handoffs(b, projs),
         "proposals": sorted(proposals, key=lambda p: p["createdAt"], reverse=True),
         "memory": memory(b),
         "activity": st.load("activity"),
@@ -226,25 +244,30 @@ def create_handoff(body: HandoffDraftIn, who: str = Depends(actor), d=Depends(de
     if draft["projectId"] not in {p["id"] for p in projects(b)}:
         raise ApiError(400, "unknown_project", "Choose a project from this workspace.")
     review.guard_sensitive(b, "\n".join(draft.values()))
-    with st.lock():
-        handoff = {"id": new_id(), **draft, "status": "open", "createdAt": now(), "createdBy": who}
-        st.save("handoffs", [handoff, *st.load("handoffs")])
-        st.log(who, f"Created a handoff for {draft['to'].capitalize()}", "handoff", handoff["id"])
+    with gitops.lock(), st.lock():
+        if s.git_sync:
+            gitops.pull(b.root)
+        hid = board.add(b.root, date=now()[:10], frm=draft["from"], to=draft["to"], project=draft["projectId"],
+                        title=draft["title"], summary=draft["summary"], next_action=draft["nextAction"],
+                        reference=draft["reference"])
+        board_commit(s, b, who, f"handoff {draft['from']} to {draft['to']}: {draft['title']}", "handoff-" + hid)
+        st.log(who, f"Created a handoff for {draft['to'].capitalize()}", "handoff", hid)
     return snapshot(b, st)
 
 
 @router.patch("/handoffs/{hid}", dependencies=[Depends(no_store)])
 def update_handoff(hid: str, body: HandoffStatusIn, who: str = Depends(actor), d=Depends(deps)):
     s, b, st = d
-    with st.lock():
-        items = st.load("handoffs")
-        h = next((x for x in items if x["id"] == hid), None)
-        if h is None:
+    with gitops.lock(), st.lock():
+        if s.git_sync:
+            gitops.pull(b.root)
+        try:
+            changed = board.set_status(b.root, hid, body.status)
+        except KeyError:
             raise ApiError(404, "not_found", "This handoff is no longer available.")
-        if h["status"] != body.status:
-            h["status"] = body.status
-            h["updatedAt"] = now()
-            st.save("handoffs", items)
+        if changed:
+            verb = "complete" if body.status == "complete" else "reopen"
+            board_commit(s, b, who, f"{verb} handoff {hid}", f"{verb}-handoff-{hid}")
             st.log(who, "Completed a handoff" if body.status == "complete" else "Reopened a handoff", "handoff", hid)
     return snapshot(b, st)
 

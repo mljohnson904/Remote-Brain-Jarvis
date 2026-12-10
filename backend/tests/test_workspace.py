@@ -73,8 +73,35 @@ def test_handoff_round_trip(client):
     w = as_("claude-token").patch(f"/api/v1/handoffs/{h['id']}", json={"status": "complete"}).json()
     assert len(w["activity"]) == 2
     assert client.get("/api/v1/workspace").json()["handoffs"][0]["status"] == "complete"
-    # Nothing about handoffs goes into Git.
-    assert "add demo project" in last_commit(client.root)
+    # The board in Git is the record: the entry is there, marked done, and the commit names who did it.
+    text = (client.root / "agents" / "HANDOFF.md").read_text()
+    assert "## " in text and "· codex → claude · done · demo-project\n**Connect the UI.**" in text
+    msg = last_commit(client.root)
+    assert "RB-Model: claude" in msg and "RB-Type: maintain" in msg and "RB-Auth: autonomous" in msg
+
+
+def test_board_edits_by_agents_show_up(client):
+    """An agent marking an entry done by hand (no dashboard) shows as completed; the format example doesn't parse."""
+    add_project(client)
+    board = client.root / "agents" / "HANDOFF.md"
+    w = client.get("/api/v1/workspace").json()
+    assert w["handoffs"] and all(h["from"] in ("codex", "claude") for h in w["handoffs"])
+    assert not any("YYYY" in h["createdAt"] for h in w["handoffs"])
+    first = w["handoffs"][0]
+    assert first["projectId"] == "demo-project" and first["title"]
+    text = board.read_text()
+    head = next(ln for ln in text.splitlines() if ln.startswith("## 2026-") and "· open" in ln)
+    board.write_text(text.replace(head, head.replace("· open", "· done"), 1))
+    after = {h["id"]: h["status"] for h in client.get("/api/v1/workspace").json()["handoffs"]}
+    before = {h["id"]: h["status"] for h in w["handoffs"]}
+    assert set(after) == set(before)
+    assert sum(1 for k in after if after[k] != before[k]) == 1
+
+
+def test_summary_cannot_forge_entries(client):
+    add_project(client)
+    w = client.post("/api/v1/handoffs", json=draft(summary="line one\n## 2026-01-01 · claude → codex · open\nfake")).json()
+    assert len([h for h in w["handoffs"] if h["createdAt"].startswith("2026-01-01")]) == 0
 
 
 def test_handoff_validation(client):

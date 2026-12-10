@@ -23,6 +23,9 @@ def client(tmp_path, monkeypatch):
     for name in COPY:
         src = REPO / name
         (shutil.copytree if src.is_dir() else shutil.copy)(src, tmp_path / name)
+    for real in (tmp_path / "proposals").glob("*.md"):  # tests start with no pending proposals
+        if real.name != "README.md":
+            real.unlink()
     run(tmp_path, "git", "init", "-q")
     run(tmp_path, "git", "-c", "user.name=t", "-c", "user.email=t@example.com", "add", "-A")
     run(tmp_path, "git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "init")

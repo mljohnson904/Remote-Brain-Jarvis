@@ -58,7 +58,8 @@ handoffs. Only the owner can review proposals.
 | `projects` | `active/projects/*.md`, using the frontmatter fields `name`/`title`, `description`, `status` (active, review or planned), `category` (product, engineering or operations), `updated` and `next_action`. Without `next_action`, it uses a `## Next action` section or a "next" line under `## Status`. |
 | `memory` | Non-empty files in `memory/**` (`preference`), `active/decisions.md` (`decision`) and `active/projects/*` (`project`). `id` is the path. |
 | `proposals` | Pending ones are read from `proposals/*.md`. Reviewed ones come from the server's review log. `author` is `codex` for codex or chatgpt sources and `claude` otherwise. `projectId` comes from the proposal's optional `project:` frontmatter. |
-| `handoffs`, `activity` | A private JSON store at `JARVIS_DATA_DIR` (default `backend/.data/`, git-ignored). They are operational records, not memory, so they stay out of Git. |
+| `handoffs` | `agents/HANDOFF.md`, the board the agents already work from. Each `## date · from → to · open\|done · project` entry is one handoff; `done` reads as `complete`. Creating one adds an entry at the top and commits it; changing the status rewrites the heading and commits it (`RB-Type: maintain`, `RB-Model` = the caller). An agent marking an entry done in its own commit shows up as complete with no API call. `id` is a hash of the heading and first line. Entries without a project id get the newest project's. |
+| `activity` | A private JSON store at `JARVIS_DATA_DIR` (default `backend/.data/`, git-ignored). |
 | `revision` | A hash of `HEAD` and the pending proposals. Approving or rejecting checks it, and returns `409 stale_revision` if anything changed. |
 
 When a proposal is approved, the backend writes its proposed content to the target, adds a line to

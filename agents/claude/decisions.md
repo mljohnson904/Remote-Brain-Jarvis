@@ -21,8 +21,12 @@
 - 2026-12-10 · Auth is one bearer token (`JARVIS_API_TOKEN`); skipped when unset, for local dev only.
 - 2026-12-10 · The backend adopts Codex's `/api/v1` contract as written, rather than asking the frontend to
   move to `/api`. `/api` stays for chat, files, history and undo.
-- 2026-12-10 · Handoffs and activity are operational records, so they go in a private JSON store and never
-  into Git or memory. Proposal reviews still commit to Git with `RB-` trailers.
+- 2026-12-10 · Reversed: dashboard handoffs now live in `agents/HANDOFF.md`, not the JSON store. The owner wanted
+  handoffs to start and close without chasing them; the agents already read and update that board every
+  session, so one source means an agent's own "done" shows in the dashboard and a dashboard handoff reaches the
+  agent with no extra step. Each change is a commit (`RB-Type: maintain`). Activity stays in the private store.
+  Trade-off: handoff text is in the repo's history, so it must stay free of anything private.
+- 2026-12-10 · (superseded above) Handoffs and activity went in a private JSON store, never Git.
 - 2026-12-10 · Callers are identified by their credential: the owner token, or an assistant token per name.
   Only the owner can review proposals, and the handoff's `from` field doesn't establish who sent it.
 - 2026-12-10 · Approving through v1 records the decision in `active/decisions.md`. The workspace revision is a

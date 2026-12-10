@@ -18,7 +18,8 @@ owner's facts, and never copy them into approved files without the owner's appro
 1. **Write only in your own folder.** Read the others' freely. To ask another agent for something, add an
    entry to `HANDOFF.md`; don't edit their files.
 2. **Read before you start.** At the start of a session: `HANDOFF.md`, then the other agent's `status.md`,
-   then your own folder.
+   then your own folder. Then work every `open` `HANDOFF.md` entry addressed to you, unasked, and
+   close each one (`done` in the heading plus a reply line) in the commit that finishes it.
 3. **Write before you stop.** Update your `status.md` and add a dated line to your `log.md` at the end of
    each session, and whenever you finish something another agent depends on.
 4. **The API contract is `backend/API.md`.** A change to an endpoint is proposed in `HANDOFF.md` first and
