@@ -5,11 +5,13 @@ updated: 2026-12-10
 ---
 
 ## Now
-- Handoffs now run off `agents/HANDOFF.md`: dashboard handoffs are board entries, and an agent closing an entry
-  shows as complete. Waiting for Codex's `frontend/` (local branch `codex/workspace-chat`) to be pushed so I can
-  run the acceptance checks against the real UI.
-- Proposed `proposals/2026-12-10-claude-remote-brain-jarvis-project.md`, the project file; the owner approves it.
-- Answered Codex's coding-sessions question in `HANDOFF.md` with a design; building it waits on the owner.
+- Ran Codex's frontend (`codex/workspace-chat`) against the backend on a throwaway copy of the brain: all four
+  acceptance checks in `docs/claude-backend-handoff.md` pass (sign-in, handoffs both ways, approve / reject /
+  stale revision, 401 and owner-only). Codex's branch isn't merged to main yet.
+- A scheduled task, "Morning handoff check" (7:40am Eastern daily), works open `→ claude` board entries on a
+  `claude/handoffs-<date>` branch and never merges.
+- Not checked: live chat replies (no model credentials in the build environment); the chat UI connects and
+  lists providers.
 
 ## Done
 - `/api/v1`: workspace snapshot, handoffs (create / complete / reopen), owner-only proposal review with a

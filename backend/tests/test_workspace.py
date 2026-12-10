@@ -115,9 +115,12 @@ def test_handoff_validation(client):
 
 def test_proposal_review_flow(client):
     pid = client.post("/api/proposals", json=proposal()).json()["id"]
+    assert client.get("/api/v1/workspace").json()["proposals"][0]["projectId"] == ""  # no projects yet
+    add_project(client)
     w = client.get("/api/v1/workspace").json()
     p = w["proposals"][0]
     assert p["id"] == pid and p["status"] == "pending" and p["target"] == "memory/preferences.md"
+    assert p["projectId"] == "demo-project"  # no `project:` field, so the newest project
     # An assistant can't approve by calling the endpoint directly.
     r = as_("claude-token").patch(f"/api/v1/proposals/{pid}", json={"status": "approved", "revision": w["revision"]})
     assert r.status_code == 403 and r.json()["error"]["code"] == "owner_only"

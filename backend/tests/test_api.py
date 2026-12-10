@@ -93,7 +93,7 @@ def test_proposal_approve_flow(client):
     assert "RB-Auth: approved" in msg and "RB-Tier: flag" in msg and "RB-Basis: verbatim" in msg
     assert "Direct and concise" in (client.root / "memory/preferences.md").read_text()
     assert not (client.root / "proposals" / f"{pid}.md").exists()
-    assert "Add a preference" in (client.root / "active/decisions.md").read_text()
+    assert "Approved: Add a preference" in (client.root / "active/decisions.md").read_text()
 
     hist = client.get("/api/history", params={"limit": 2}).json()["commits"]
     assert hist[0]["trailers"]["RB-Type"] == "add"

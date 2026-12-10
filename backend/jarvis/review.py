@@ -33,7 +33,7 @@ def approve(s: Settings, b: Brain, pid: str, *, content: str | None = None, expe
     warns = guard_sensitive(b, content)
     changed = [b.write_target(p.target, content)]
     if record_decision:
-        changed.append(b.record_decision(project or "", p.question))
+        changed.append(b.record_decision(project or "", f"Approved: {p.question}"))
     proposal_path = b.root / p.path
     proposal_path.unlink()
     rb_type = p.type if p.type in ("add", "correct", "remove", "archive", "governance") else "add"

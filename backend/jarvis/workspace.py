@@ -145,11 +145,13 @@ def author_of(source: str) -> str:
     return "codex" if source.lower() in ("codex", "chatgpt", "openai", "gpt") else "claude"
 
 
-def proposal_view(b: Brain, p, status: str = "pending") -> dict:
+def proposal_view(b: Brain, p, status: str = "pending", default_project: str = "") -> dict:
+    """`projectId`: the proposal's `project:` frontmatter, else the project file it targets, else the newest project."""
     meta, _ = parse_frontmatter(p.raw)
+    target_project = Path(p.target).stem if p.target.startswith("active/projects/") else ""
     slug = re.sub(r"^\d{4}-\d{2}-\d{2}-[a-z0-9]+-", "", p.id)
     return {
-        "id": p.id, "projectId": meta.get("project", ""),
+        "id": p.id, "projectId": meta.get("project") or target_project or default_project,
         "title": (slug.replace("-", " ").capitalize() or p.question)[:120],
         "summary": p.question, "change": p.change, "target": p.target,
         "author": author_of(p.source), "status": status,
@@ -182,7 +184,8 @@ def board_commit(s: Settings, b: Brain, who: str, subject: str, slug: str) -> st
 
 def snapshot(b: Brain, st: Store) -> dict:
     projs = projects(b)
-    pending = [proposal_view(b, p) for p in b.list_proposals()]
+    default = projs[0]["id"] if projs else ""
+    pending = [proposal_view(b, p, default_project=default) for p in b.list_proposals()]
     reviewed = st.load("reviews")
     pending_ids = {p["id"] for p in pending}
     proposals = pending + [r for r in reviewed if r["id"] not in pending_ids]
@@ -288,7 +291,8 @@ def review_proposal(pid: str, body: ProposalReviewIn, who: str = Depends(actor),
             raise ApiError(404, "not_found", "This proposal is no longer available.")
         if body.revision != revision(b):
             raise ApiError(409, "stale_revision", "Refresh the workspace and review this proposal again.")
-        view = proposal_view(b, p, body.status)
+        projs = projects(b)
+        view = proposal_view(b, p, body.status, projs[0]["id"] if projs else "")
         if body.status == "approved":
             r = review.approve(s, b, pid, record_decision=True, project=view["projectId"])
         else:

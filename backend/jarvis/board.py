@@ -78,6 +78,8 @@ def parse(root: Path, default_project: str = "") -> list[dict]:
             title = title_m.group(1).rstrip(".")
         else:
             title = re.split(r"(?<=[.:])\s", summary, maxsplit=1)[0].rstrip(".:") if summary else "Handoff"
+            if len(title) > 80:  # a hand-written entry's first sentence can be long
+                title = title[:80].rsplit(" ", 1)[0].rstrip(",;:(`") + "…"
         if bullets:
             summary = (summary + "\n" + "\n".join(f"- {b}" for b in bullets)).strip()
         if replies:
