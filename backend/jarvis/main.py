@@ -4,7 +4,11 @@ from __future__ import annotations
 import secrets
 from typing import Literal
 
+import os
+from pathlib import Path
+
 import anthropic
+import openai
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -12,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import gitops
 from .brain import Brain, BrainError, Conflict, sensitive_findings, sha as sha_of, slugify, today
-from .chat import build_system, stream_chat
+from .chat import build_system, stream_chatgpt, stream_claude
 from .config import Settings, get_settings
 from .gitops import GitError
 
@@ -106,6 +110,8 @@ class ChatMessage(BaseModel):
 
 class ChatIn(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1)
+    provider: Literal["claude", "chatgpt"] | None = Field(
+        default=None, description="Who answers. Omit for the server default (GET /api/providers).")
     files: list[str] = Field(default_factory=list, description="Extra brain files to include as context.")
 
 
@@ -275,18 +281,48 @@ def undo(body: UndoIn, s: Settings = Depends(settings), b: Brain = Depends(brain
     return {"undone": body.change_id, "commit": sha}
 
 
+def _claude_configured() -> bool:
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        return True
+    cfg = os.environ.get("ANTHROPIC_CONFIG_DIR") or Path.home() / ".config" / "anthropic"
+    return Path(cfg).is_dir() and any(Path(cfg).iterdir())
+
+
+@app.get("/api/providers", dependencies=auth)
+def providers(s: Settings = Depends(settings)):
+    """The chat destinations the app can switch between. `configured` is a best-effort credentials check."""
+    return {
+        "default": s.default_provider,
+        "providers": [
+            {"id": "claude", "label": "Claude", "model": s.chat_model, "configured": _claude_configured()},
+            {"id": "chatgpt", "label": "ChatGPT", "model": s.openai_model,
+             "configured": bool(os.environ.get("OPENAI_API_KEY"))},
+        ],
+    }
+
+
 @app.post("/api/chat", dependencies=auth)
 async def chat(body: ChatIn, s: Settings = Depends(settings), b: Brain = Depends(brain)):
     if body.messages[-1].role != "user":
         raise HTTPException(status_code=422, detail="The last message must be from the user.")
     system, used = build_system(b, body.files)
-    try:
-        client = anthropic.AsyncAnthropic()
-    except anthropic.AnthropicError:
-        raise HTTPException(status_code=503, detail="The server has no Anthropic credentials configured.")
+    messages = [m.model_dump() for m in body.messages]
+    provider = body.provider or s.default_provider
+    if provider == "chatgpt":
+        try:
+            oai = openai.AsyncOpenAI()
+        except openai.OpenAIError:
+            raise HTTPException(status_code=503, detail="The server has no OpenAI credentials configured.")
+        gen = stream_chatgpt(oai, model=s.openai_model, system=system, messages=messages, context_files=used)
+    else:
+        try:
+            client = anthropic.AsyncAnthropic()
+        except anthropic.AnthropicError:
+            raise HTTPException(status_code=503, detail="The server has no Anthropic credentials configured.")
+        gen = stream_claude(client, model=s.chat_model, effort=s.chat_effort, max_tokens=s.chat_max_tokens,
+                            system=system, messages=messages, context_files=used)
     return StreamingResponse(
-        stream_chat(client, model=s.chat_model, effort=s.chat_effort, max_tokens=s.chat_max_tokens,
-                    system=system, messages=[m.model_dump() for m in body.messages], context_files=used),
+        gen,
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "X-Jarvis-Provider": provider},
     )

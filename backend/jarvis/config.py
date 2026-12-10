@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     chat_model: str = "claude-opus-5-5"
     chat_effort: str = "medium"
     chat_max_tokens: int = 64000
+    # Which assistant answers when the frontend doesn't say: "claude" or "chatgpt".
+    default_provider: str = "claude"
+    # Any chat model your OpenAI account can use. Credentials come from OPENAI_API_KEY.
+    openai_model: str = "gpt-5"
     git_sync: bool = False
     model_tag: str = "jarvis"
 

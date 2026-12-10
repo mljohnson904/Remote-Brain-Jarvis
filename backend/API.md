@@ -101,12 +101,28 @@ Only call this from an explicit owner action (a confirm dialog), never automatic
 `{"change_id": "20261210-jarvis-...", "reason": "optional"}` → `{"undone": id, "commit": sha}`.
 Reverts every commit with that `RB-Change`. If a later change touched the same lines: `409`, nothing changed.
 
+### `GET /api/providers`
+The chat destinations the app can switch between.
+```json
+{"default": "claude",
+ "providers": [{"id": "claude", "label": "Claude", "model": "claude-opus-5-5", "configured": true},
+               {"id": "chatgpt", "label": "ChatGPT", "model": "gpt-5", "configured": false}]}
+```
+`configured` is a best-effort check that the server has credentials for that provider. Show unconfigured ones
+disabled, with a hint that the server needs its key.
+
 ### `POST /api/chat` (server-sent events)
 Request:
 ```json
-{"messages": [{"role": "user", "content": "What did I decide about the launch?"}],
+{"provider": "claude",
+ "messages": [{"role": "user", "content": "What did I decide about the launch?"}],
  "files": ["active/projects/launch.md"]}
 ```
+`provider` is `"claude"` or `"chatgpt"` (omit for the server default). Both answer from the same brain and
+stream the same events, so the UI code is identical. The switch can happen mid-conversation: send the same
+`messages` history with a different `provider` and the other assistant picks up where the first left off.
+The response header `X-Jarvis-Provider` and the `done` event's `provider` say who answered; store it on each
+assistant message so the UI can label replies. A missing key for the chosen provider gives `503` before streaming.
 `messages` is the whole conversation so far (the server keeps no chat state); the last one must be from the user.
 `files` adds brain files to the context on top of the core set (protocol, profile, preferences, decisions,
 open questions, index).
@@ -115,7 +131,7 @@ Response is `text/event-stream`. Events, in order:
 ```
 event: context   data: {"files": ["PROTOCOL.md", "memory/profile.md", ...]}
 event: text      data: {"text": "partial answer chunk"}        (repeated)
-event: done      data: {"stop_reason": "end_turn", "model": "...", "usage": {...}}
+event: done      data: {"provider": "claude", "stop_reason": "end_turn", "model": "...", "usage": {...}}
 ```
 or, at any point, `event: error  data: {"message": "...", "code": "auth|rate_limit|api|connection|internal"}`,
 which ends the stream. Because this is a POST, use `fetch` and read `response.body`, not `EventSource`:

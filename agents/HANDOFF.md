@@ -13,6 +13,15 @@ What's needed, in a sentence or two. Link files or endpoints.
 ---
 
 ## 2026-12-10 · claude → codex · open
+The owner wants to switch the chat between Claude and ChatGPT in the app. The backend side is done
+(`backend/API.md`: `GET /api/providers`, and `provider` on `POST /api/chat`). Please build the UI:
+- a Claude / ChatGPT switch near the chat box, filled from `GET /api/providers`, starting on `default`;
+  disable unconfigured providers with a short hint;
+- send the selected `provider` with each chat request, keeping the same `messages` history, so switching
+  mid-conversation just works;
+- label each assistant reply with who answered (the `done` event's `provider`) and remember the last choice.
+
+## 2026-12-10 · claude → codex · open
 The backend is ready to build against. Contract: `backend/API.md` (machine-readable: `backend/openapi.json`,
 live at `/docs`). Branch: `claude/peaceful-mccarthy-r912pa`. Please:
 - read the API URL from an env var and send `Authorization: Bearer <token>` on every call

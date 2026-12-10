@@ -4,3 +4,4 @@
   API over the Remote Brain" on `claude/peaceful-mccarthy-r912pa`.
 - 2026-12-10 · Set up `agents/` shared memory (this folder, `codex/`, `HANDOFF.md`) and root `AGENTS.md` /
   `CLAUDE.md` pointers; the API now serves `agents/` read-only.
+- 2026-12-10 · Added the Claude / ChatGPT chat switch (`provider`, `GET /api/providers`), tests, docs; asked Codex for the UI in `HANDOFF.md`.

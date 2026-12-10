@@ -1,5 +1,9 @@
 # Claude: technical decisions (newest first)
 
+- 2026-12-10 · Owner asked to switch chat between Claude and ChatGPT. One `/api/chat` with a `provider`
+  field; both stream identical SSE events from the same brain context, and history is plain text so a
+  conversation can switch midway. ChatGPT uses the OpenAI SDK's Chat Completions streaming, model set by
+  `JARVIS_OPENAI_MODEL`.
 - 2026-12-10 · Owner chose Python + FastAPI, a "Jarvis API over the brain", and a contract-first API
   (`backend/API.md`) so Codex and Claude build to the same spec.
 - 2026-12-10 · Every write goes through Git commits in `WRITING.md`'s format (`RB-` trailers), so the existing

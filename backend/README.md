@@ -32,6 +32,11 @@ Then open http://localhost:8000/docs.
 Everything except `/api/chat` works without them. Chat uses Claude Opus 5.5 with adaptive thinking, the
 brain cached as the system prompt, and the API's server-side refusal fallback turned on.
 
+**Switching between Claude and ChatGPT:** chat goes to whichever provider the app asks for (`provider` on
+`POST /api/chat`; `GET /api/providers` lists them). ChatGPT needs `OPENAI_API_KEY` in the server's environment,
+and `JARVIS_OPENAI_MODEL` picks the model (default `gpt-5`; set it to any chat model your OpenAI account has).
+Both answer from the same brain, and a conversation can switch between them midway.
+
 **Git:** the server commits into `JARVIS_BRAIN_ROOT` (this repo by default) as the Git user configured there.
 Set `JARVIS_GIT_SYNC=true` on a deployed server to pull before and push after every write (it needs push
 access to the repo; a rejected push is rebased and retried, never forced).

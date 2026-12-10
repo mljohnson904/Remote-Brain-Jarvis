@@ -1,4 +1,6 @@
-"""Jarvis chat: Claude answers with the owner's Remote Brain as context, streamed as server-sent events."""
+"""Jarvis chat: Claude or ChatGPT answers with the owner's Remote Brain as context, streamed as server-sent events.
+
+Both providers emit the same events (context, text, done, error), so the frontend treats them alike."""
 from __future__ import annotations
 
 import json
@@ -6,6 +8,7 @@ import logging
 from collections.abc import AsyncIterator
 
 import anthropic
+import openai
 
 from .brain import Brain, BrainError
 
@@ -47,7 +50,7 @@ def sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-async def stream_chat(client: anthropic.AsyncAnthropic, *, model: str, effort: str, max_tokens: int,
+async def stream_claude(client: anthropic.AsyncAnthropic, *, model: str, effort: str, max_tokens: int,
                       system: str, messages: list[dict], context_files: list[str]) -> AsyncIterator[str]:
     yield sse("context", {"files": context_files})
     try:
@@ -67,6 +70,7 @@ async def stream_chat(client: anthropic.AsyncAnthropic, *, model: str, effort: s
                 yield sse("text", {"text": text})
             final = await stream.get_final_message()
         yield sse("done", {
+            "provider": "claude",
             "stop_reason": final.stop_reason,
             "model": final.model,
             "usage": {"input_tokens": final.usage.input_tokens, "output_tokens": final.usage.output_tokens,
@@ -78,7 +82,7 @@ async def stream_chat(client: anthropic.AsyncAnthropic, *, model: str, effort: s
             log.exception("chat stream failed")
             yield sse("error", {"message": "Jarvis hit an internal error.", "code": "internal"})
         else:
-            yield sse("error", {"message": "The server has no valid Anthropic credentials.", "code": "auth"})
+            yield sse("error", {"message": "The server has no valid Anthropic credentials.", "code": "auth", "provider": "claude"})
     except anthropic.RateLimitError:
         yield sse("error", {"message": "Rate limited by the Anthropic API. Try again shortly.", "code": "rate_limit"})
     except anthropic.APIStatusError as e:
@@ -87,4 +91,38 @@ async def stream_chat(client: anthropic.AsyncAnthropic, *, model: str, effort: s
         yield sse("error", {"message": "Couldn't reach the Anthropic API.", "code": "connection"})
     except Exception:
         log.exception("chat stream failed")
+        yield sse("error", {"message": "Jarvis hit an internal error.", "code": "internal"})
+
+
+async def stream_chatgpt(client: openai.AsyncOpenAI, *, model: str, system: str, messages: list[dict],
+                         context_files: list[str]) -> AsyncIterator[str]:
+    yield sse("context", {"files": context_files})
+    try:
+        stream = await client.chat.completions.create(
+            model=model,
+            messages=[{"role": "system", "content": system}, *messages],
+            stream=True,
+            stream_options={"include_usage": True},
+        )
+        finish, usage, served = None, None, model
+        async for chunk in stream:
+            served = chunk.model or served
+            if chunk.usage:
+                usage = {"input_tokens": chunk.usage.prompt_tokens, "output_tokens": chunk.usage.completion_tokens}
+            for choice in chunk.choices:
+                if choice.delta and choice.delta.content:
+                    yield sse("text", {"text": choice.delta.content})
+                if choice.finish_reason:
+                    finish = choice.finish_reason
+        yield sse("done", {"provider": "chatgpt", "stop_reason": finish, "model": served, "usage": usage})
+    except openai.AuthenticationError:
+        yield sse("error", {"message": "The server has no valid OpenAI credentials.", "code": "auth", "provider": "chatgpt"})
+    except openai.RateLimitError:
+        yield sse("error", {"message": "Rate limited by the OpenAI API. Try again shortly.", "code": "rate_limit"})
+    except openai.APIStatusError as e:
+        yield sse("error", {"message": f"OpenAI API error {e.status_code}.", "code": "api"})
+    except openai.APIConnectionError:
+        yield sse("error", {"message": "Couldn't reach the OpenAI API.", "code": "connection"})
+    except Exception:
+        log.exception("chatgpt stream failed")
         yield sse("error", {"message": "Jarvis hit an internal error.", "code": "internal"})

@@ -162,3 +162,65 @@ def test_agents_folder_readable_not_writable(client):
     assert any(f["path"] == "agents/claude/status.md" for f in files)
     assert all(not f["approved"] for f in files)
     assert client.post("/api/proposals", json=proposal(target="agents/claude/status.md")).status_code == 403
+
+
+def test_providers_listed(client, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "placeholder")
+    r = client.get("/api/providers").json()
+    assert r["default"] == "claude"
+    ids = {p["id"]: p for p in r["providers"]}
+    assert set(ids) == {"claude", "chatgpt"} and ids["chatgpt"]["configured"] is True
+
+
+def test_chat_rejects_unknown_provider(client):
+    r = client.post("/api/chat", json={"provider": "gemini", "messages": [{"role": "user", "content": "hi"}]})
+    assert r.status_code == 422
+
+
+def test_chatgpt_without_key_is_503(client, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    r = client.post("/api/chat", json={"provider": "chatgpt", "messages": [{"role": "user", "content": "hi"}]})
+    assert r.status_code == 503
+
+
+def test_chatgpt_stream_switch(client, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    import jarvis.main as main
+
+    seen = {}
+
+    class FakeStream:
+        def __init__(self, chunks):
+            self.chunks = chunks
+
+        def __aiter__(self):
+            return self._gen()
+
+        async def _gen(self):
+            for c in self.chunks:
+                yield c
+
+    class FakeCompletions:
+        async def create(self, **kw):
+            seen.update(kw)
+            delta = lambda text, fin=None: NS(model="gpt-test", usage=None,
+                                               choices=[NS(delta=NS(content=text), finish_reason=fin)])
+            return FakeStream([delta("Hello "), delta("there", "stop"),
+                               NS(model="gpt-test", choices=[], usage=NS(prompt_tokens=10, completion_tokens=2))])
+
+    class FakeOpenAI:
+        def __init__(self):
+            self.chat = NS(completions=FakeCompletions())
+
+    monkeypatch.setattr(main.openai, "AsyncOpenAI", FakeOpenAI)
+    history = [{"role": "user", "content": "first, asked Claude"},
+               {"role": "assistant", "content": "Claude's answer"},
+               {"role": "user", "content": "now ChatGPT"}]
+    r = client.post("/api/chat", json={"provider": "chatgpt", "messages": history})
+    assert r.status_code == 200 and r.headers["x-jarvis-provider"] == "chatgpt"
+    assert 'data: {"text": "Hello "}' in r.text and "event: done" in r.text
+    assert '"provider": "chatgpt"' in r.text and '"output_tokens": 2' in r.text
+    # The brain goes in as the system message; the whole conversation carries over across the switch.
+    assert seen["messages"][0]["role"] == "system" and "<remote_brain>" in seen["messages"][0]["content"]
+    assert [m["content"] for m in seen["messages"][1:]] == [m["content"] for m in history]
