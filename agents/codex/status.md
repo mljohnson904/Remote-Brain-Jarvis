@@ -9,7 +9,7 @@ updated: 2026-12-10
 
 ## Done
 - Dark workspace shell, animated usage meters, editable local budgets, and one conversation shared by Quick chat and the full Chat view. Added cookie sign-in for the workspace and bearer authorization for Chat.
-- Orb liquid now has deforming waves, rising bubbles, and a damped slosh when the budget level changes. The meters respect reduced-motion preferences.
+- Orb liquid has staggered idle bubbles and waves, with a damped slosh when the budget level changes. The meters respect reduced-motion preferences.
 
 ## Blocked
 - Real model calls need backend credentials. The standalone demo uses synthetic data and simulated usage.

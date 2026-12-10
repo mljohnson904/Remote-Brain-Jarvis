@@ -78,7 +78,7 @@ kbd { color: #b4bfd4; background: #101523; border-color: #303954; }
   gap: 10px;
   min-width: 0;
 }
-.usage-warm { --surface-light: 255 220 158; --liquid-mid: 251 146 70; --liquid-core: 167 52 29; --mist: 245 154 92; }
+.usage-warm { --surface-light: 255 220 158; --liquid-mid: 251 146 70; --liquid-core: 167 52 29; --mist: 245 154 92; --bubble-offset: -.62s; }
 .orb-frame { position: relative; isolation: isolate; width: var(--orb-size); max-width: 100%; aspect-ratio: 1; }
 .orb-frame::before { content: ''; pointer-events: none; position: absolute; z-index: -1; inset: -28% -26%; background: radial-gradient(ellipse at 50% 67%, rgb(var(--mist) / .23), transparent 60%); }
 .orb-frame::after { content: ''; pointer-events: none; position: absolute; left: 5%; right: 5%; bottom: -1%; height: 14%; z-index: -1; background: radial-gradient(ellipse, rgb(var(--mist) / .29), transparent 68%); filter: blur(5px); }
@@ -128,22 +128,34 @@ kbd { color: #b4bfd4; background: #101523; border-color: #303954; }
 }
 .orb-bubbles { position: absolute; inset: 0; overflow: hidden; }
 .orb-bubbles i {
+  --diameter: 7px;
+  --rise-time: 3.9s;
+  --start: -1.5s;
   position: absolute;
-  left: 34%;
-  bottom: 13px;
-  width: 5px;
-  aspect-ratio: 1;
-  border: 1px solid rgb(var(--surface-light) / .65);
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 25%, rgb(var(--surface-light) / .63), transparent 66%);
-  animation: jarvis-bubble 4.9s linear -1.7s infinite;
+  top: 12px;
+  bottom: 27px;
+  left: 35%;
+  width: var(--diameter);
+  animation: jarvis-bubble var(--rise-time) linear calc(var(--start) + var(--bubble-offset, 0s)) infinite;
 }
-.orb-bubbles i:nth-child(2) { left: 61%; width: 4px; animation-duration: 4.1s; animation-delay: -3.4s; }
-.orb-bubbles i:nth-child(3) { left: 54%; width: 6px; animation-duration: 6s; animation-delay: -.6s; }
+.orb-bubbles i::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  aspect-ratio: 1;
+  border: 1px solid rgb(var(--surface-light) / .9);
+  border-radius: 50%;
+  background: radial-gradient(circle at 29% 27%, #fff9, rgb(var(--surface-light) / .22) 32%, transparent 64%);
+  box-shadow: 0 0 4px rgb(var(--surface-light) / .3);
+}
+.orb-bubbles i:nth-child(2) { left: 47%; --diameter: 5px; --rise-time: 3.2s; --start: -.75s; }
+.orb-bubbles i:nth-child(3) { left: 57%; --diameter: 8px; --rise-time: 4.7s; --start: -3.1s; }
+.orb-bubbles i:nth-child(4) { left: 66%; --diameter: 5px; --rise-time: 3.5s; --start: -2.4s; }
+.orb-bubbles i:nth-child(5) { left: 51%; --diameter: 4px; --rise-time: 5.1s; --start: -4s; }
 .orb-reflection { position: absolute; z-index: 2; pointer-events: none; border-radius: 50%; inset: 0; background: radial-gradient(ellipse 49% 15% at 38% 12%, #f0f5ff5e, transparent 71%), radial-gradient(ellipse 15% 55% at 4% 45%, #e7f1ff42, transparent 83%), radial-gradient(ellipse 16% 48% at 97% 51%, rgb(var(--surface-light) / .40), transparent 91%), radial-gradient(ellipse 37% 14% at 50% 94%, rgb(var(--surface-light) / .42), transparent 90%); box-shadow: inset 0 0 14px #eef6ff1e, inset 0 -2px 13px rgb(var(--surface-light) / .45); }
 @keyframes jarvis-wave-front {
-  from { transform: translate(-5%, -1px) skewY(-1deg); }
-  to { transform: translate(5%, 2px) skewY(1deg); }
+  from { transform: translate(-5%, -1px) skewY(-1.7deg); }
+  to { transform: translate(5%, 2px) skewY(1.7deg); }
 }
 @keyframes jarvis-wave-back {
   from { transform: translate(7%, -5px) skewY(2deg); }
@@ -157,15 +169,18 @@ kbd { color: #b4bfd4; background: #101523; border-color: #303954; }
     50% { clip-path: shape(from 0 8px, curve to 25% 14px with 8% 8px / 16% 15px, curve to 63% 7px with 39% 14px / 49% 5px, curve to 100% 13px with 79% 7px / 87% 14px, line to 100% 100%, line to 0 100%, close); }
   }
 }
+.usage-warm .orb-wave-front { animation-delay: -1.35s; }
+.usage-warm .orb-wave-back { animation-delay: -3s; }
 @keyframes jarvis-current {
   from { transform: translateX(-9%) scaleX(1.06); }
   to { transform: translateX(8%) scaleX(.96); }
 }
 @keyframes jarvis-bubble {
   0% { transform: translate(0, 0); opacity: 0; }
-  17% { opacity: .78; }
-  60% { transform: translate(5px, -39px); }
-  100% { transform: translate(-3px, -75px); opacity: 0; }
+  12%, 74% { opacity: .96; }
+  34% { transform: translate(4px, -34%); }
+  70% { transform: translate(-3px, -70%); }
+  100% { transform: translate(2px, -100%); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .orb-liquid, .orb-empty .orb-liquid { transition: none; }

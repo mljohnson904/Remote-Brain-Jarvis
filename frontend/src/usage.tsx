@@ -78,7 +78,7 @@ export function LiquidMeter({ provider, used, budget, compactMode = false }: {
             <div className="orb-wave orb-wave-back" />
             <div className="orb-wave orb-wave-front">
               <div className="orb-current" />
-              <div className="orb-bubbles"><i /><i /><i /></div>
+              <div className="orb-bubbles"><i /><i /><i /><i /><i /></div>
             </div>
           </div>
         </div>
