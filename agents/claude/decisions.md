@@ -1,0 +1,17 @@
+# Claude: technical decisions (newest first)
+
+- 2026-12-10 · Owner chose Python + FastAPI, a "Jarvis API over the brain", and a contract-first API
+  (`backend/API.md`) so Codex and Claude build to the same spec.
+- 2026-12-10 · Every write goes through Git commits in `WRITING.md`'s format (`RB-` trailers), so the existing
+  change log, digest and undo keep working for changes made in the app.
+- 2026-12-10 · The app writes proposals; it never edits approved files directly. Approving applies a proposal
+  with `RB-Auth: approved`. Governance files (`PROTOCOL.md`, `WRITING.md`, `instructions/`) only change
+  through a proposal of type `governance`.
+- 2026-12-10 · Approve takes `expected_sha` and refuses with 409 if the target changed, matching WRITING.md's
+  "never overwrite" rule.
+- 2026-12-10 · The sensitive-data check reuses `scripts/check_sensitive.py`'s patterns before every write
+  (blocks keys, cards, SSNs; warns on emails and phone numbers).
+- 2026-12-10 · Chat: Claude Opus 5.5, adaptive thinking, effort `medium` (configurable), brain cached as the
+  system prompt, server-side refusal fallback on. Stateless: the frontend sends the whole conversation.
+- 2026-12-10 · Chat can't change the brain; it suggests proposals in text, and the UI offers to create them.
+- 2026-12-10 · Auth is one bearer token (`JARVIS_API_TOKEN`); skipped when unset, for local dev only.

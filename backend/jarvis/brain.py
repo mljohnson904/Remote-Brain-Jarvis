@@ -13,7 +13,7 @@ AUTONOMY_PAUSED = "**Autonomy: paused.**"
 
 # Folders the API lists and reads. Everything else (scripts, .github, tests, examples) stays out.
 READABLE_ROOT_FILES = ("PROTOCOL.md", "WRITING.md", "README.md", "INDEX.md")
-READABLE_DIRS = ("memory", "active", "work", "proposals", "research", "archive", "reports", "exports", "instructions")
+READABLE_DIRS = ("memory", "active", "work", "proposals", "research", "archive", "reports", "exports", "instructions", "agents")
 # Targets a proposal may change once the owner approves it.
 APPROVED_DIRS = ("memory", "active", "work", "archive", "research")
 GOVERNANCE_FILES = ("PROTOCOL.md", "WRITING.md")

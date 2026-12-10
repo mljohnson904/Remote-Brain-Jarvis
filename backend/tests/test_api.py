@@ -11,7 +11,7 @@ from jarvis.main import app
 
 REPO = Path(__file__).resolve().parents[2]
 COPY = ["PROTOCOL.md", "WRITING.md", "README.md", "INDEX.md", "memory", "active", "work", "proposals",
-        "research", "archive", "scripts"]
+        "research", "archive", "scripts", "agents"]
 
 
 def run(cwd, *args):
@@ -155,3 +155,10 @@ def test_chat_stream_without_credentials_ends_with_error(client, monkeypatch):
     assert r.headers["content-type"].startswith("text/event-stream")
     assert r.text.startswith("event: context")
     assert "event: error" in r.text
+
+
+def test_agents_folder_readable_not_writable(client):
+    files = client.get("/api/files", params={"folder": "agents"}).json()["files"]
+    assert any(f["path"] == "agents/claude/status.md" for f in files)
+    assert all(not f["approved"] for f in files)
+    assert client.post("/api/proposals", json=proposal(target="agents/claude/status.md")).status_code == 403

@@ -34,7 +34,8 @@ Dashboard summary.
 ```
 
 ### `GET /api/files?folder=memory`
-`folder` is optional; one of `memory, active, work, proposals, research, archive, reports, exports, instructions`.
+`folder` is optional; one of `memory, active, work, proposals, research, archive, reports, exports, instructions, agents`.
+`agents` holds the build agents' own notes (`agents/claude/`, `agents/codex/`, `agents/HANDOFF.md`): read-only through the API, never the owner's facts.
 ```json
 {"files": [{"path": "memory/profile.md", "folder": "memory", "name": "profile",
             "description": "Who the owner is...", "updated": "2026-12-10", "review_by": null,
