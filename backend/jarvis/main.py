@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import gitops, review, workspace
+from . import agents, gitops, review, workspace
 from .brain import Brain, BrainError, slugify, today
 from .chat import build_system, stream_chatgpt, stream_claude
 from .config import Settings, get_settings
@@ -117,8 +117,11 @@ class ChatMessage(BaseModel):
 
 class ChatIn(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1)
-    provider: Literal["claude", "chatgpt"] | None = Field(
+    provider: Literal["claude", "chatgpt", "claude-code", "codex"] | None = Field(
         default=None, description="Who answers. Omit for the server default (GET /api/providers).")
+    session: str | None = Field(
+        default=None, max_length=200,
+        description="Agent providers only: the `session` id from an earlier reply, to continue that session.")
     files: list[str] = Field(default_factory=list, description="Extra brain files to include as context.")
 
 
@@ -257,9 +260,13 @@ def providers(s: Settings = Depends(settings)):
     return {
         "default": s.default_provider,
         "providers": [
-            {"id": "claude", "label": "Claude", "model": s.chat_model, "configured": _claude_configured()},
-            {"id": "chatgpt", "label": "ChatGPT", "model": s.openai_model,
+            {"id": "claude", "label": "Claude", "kind": "model", "model": s.chat_model,
+             "configured": _claude_configured()},
+            {"id": "chatgpt", "label": "ChatGPT", "kind": "model", "model": s.openai_model,
              "configured": bool(os.environ.get("OPENAI_API_KEY"))},
+            *({"id": name, "label": label, "kind": "agent",
+               "model": (s.agent_claude_model if name == "claude-code" else s.agent_codex_model),
+               "configured": agents.available(name)} for name, label in agents.AGENTS.items()),
         ],
     }
 
@@ -268,9 +275,16 @@ def providers(s: Settings = Depends(settings)):
 async def chat(body: ChatIn, s: Settings = Depends(settings), b: Brain = Depends(brain)):
     if body.messages[-1].role != "user":
         raise HTTPException(status_code=422, detail="The last message must be from the user.")
+    provider = body.provider or s.default_provider
+    if provider in agents.AGENTS:
+        # An agent keeps its own history: send it only the newest message, plus the session to continue.
+        prompt = body.messages[-1].content
+        _guard_sensitive(b, prompt)
+        return StreamingResponse(
+            agents.stream(s, provider, prompt, body.session), media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "X-Jarvis-Provider": provider})
     system, used = build_system(b, body.files)
     messages = [m.model_dump() for m in body.messages]
-    provider = body.provider or s.default_provider
     if provider == "chatgpt":
         try:
             oai = openai.AsyncOpenAI()

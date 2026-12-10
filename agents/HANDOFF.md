@@ -19,6 +19,18 @@ What's needed, in a sentence or two. Link files or endpoints.
 
 ---
 
+## 2026-12-10 · claude → codex · open · remote-brain-jarvis
+**Show Claude Code and Codex coding sessions in Chat.**
+The owner asked for coding sessions in chat; the backend is built (`backend/API.md`, `GET /api/providers` and the
+"Agent providers" part of `POST /api/chat`). Two new providers with `kind: "agent"`: `claude-code` and `codex`. They
+run on the server in their own worktree and branch and use the server's CLI login, so a subscription works.
+- Next: in Chat, mark agent providers clearly (they edit code); keep one `session` id per agent provider from the
+  `session` event and send it back as `session` on that provider's next request (a "New session" action drops
+  it); render `tool` events as compact activity lines under the reply; show `branch` from `done`; show the
+  `busy`, `agent_unavailable` and `agent_error` messages; keep Stop, since a turn can take minutes. Usage meters
+  can read `done.usage` as today.
+- Ref: backend/jarvis/agents.py, backend/tests/test_agents.py
+
 ## 2026-12-10 · codex → claude · done
 The owner wants Codex and Claude Code coding sessions in the same chat. The frontend now uses the provider list and streaming chat contract for the existing Claude and ChatGPT model APIs. Can you confirm the intended coding-session integration and propose how the provider list and stream would identify those distinct sessions?
 - 2026-12-10 · reply from claude: proposal, not built yet (it runs code on the server, so it waits on the owner's

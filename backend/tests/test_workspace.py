@@ -90,7 +90,7 @@ def test_board_edits_by_agents_show_up(client):
     w = client.get("/api/v1/workspace").json()
     assert w["handoffs"] and all(h["from"] in ("codex", "claude") for h in w["handoffs"])
     assert not any("YYYY" in h["createdAt"] for h in w["handoffs"])
-    first = w["handoffs"][0]
+    first = next(h for h in w["handoffs"] if h["title"] == "Please check the synthetic thing")
     assert first["projectId"] == "demo-project" and first["title"]
     text = board.read_text()
     head = next(ln for ln in text.splitlines() if ln.startswith("## 2026-") and "· open" in ln)

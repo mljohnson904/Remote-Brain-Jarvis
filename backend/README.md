@@ -54,6 +54,23 @@ brain cached as the system prompt, and the API's server-side refusal fallback tu
 and `JARVIS_OPENAI_MODEL` picks the model (default `gpt-5`; set it to any chat model your OpenAI account has).
 Both answer from the same brain, and a conversation can switch between them midway.
 
+**Coding sessions in chat (Claude Code and Codex):** the `claude-code` and `codex` providers run real coding
+agents on the server, each in its own worktree of this repo (under `JARVIS_DATA_DIR/worktrees/`) on branch
+`agent/claude-code` or `agent/codex`. They never touch `main`; review and merge their branches yourself. Setup, on
+the machine that runs the backend:
+
+```bash
+pip install -r requirements.txt   # includes claude-agent-sdk, which bundles Claude Code
+npm install -g @openai/codex
+```
+
+Then log each one in once, in a terminal on that machine: run `claude` and use `/login`, and run `codex login`.
+Logging in with a Claude or ChatGPT subscription means these sessions use that plan's limits, not an API key.
+`JARVIS_AGENT_USE_SUBSCRIPTION=true` (the default) hides `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` from the
+agents so a key set for the plain chat isn't picked up instead. Check that your plan's terms cover using it this
+way. Optional: `JARVIS_AGENT_CLAUDE_MODEL`, `JARVIS_AGENT_CODEX_MODEL`, `JARVIS_AGENT_MAX_TURNS` (default 50).
+Agents can run commands and edit code, so keep `JARVIS_API_TOKEN` set whenever the server is reachable by others.
+
 **Git:** the server commits into `JARVIS_BRAIN_ROOT` (this repo by default) as the Git user configured there.
 Set `JARVIS_GIT_SYNC=true` on a deployed server to pull before and push after every write (it needs push
 access to the repo; a rejected push is rebased and retried, never forced).

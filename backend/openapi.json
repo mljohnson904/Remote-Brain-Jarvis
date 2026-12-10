@@ -1175,7 +1175,9 @@
         "type": "string",
         "enum": [
          "claude",
-         "chatgpt"
+         "chatgpt",
+         "claude-code",
+         "codex"
         ]
        },
        {
@@ -1184,6 +1186,19 @@
       ],
       "title": "Provider",
       "description": "Who answers. Omit for the server default (GET /api/providers)."
+     },
+     "session": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session",
+      "description": "Agent providers only: the `session` id from an earlier reply, to continue that session."
      },
      "files": {
       "items": {

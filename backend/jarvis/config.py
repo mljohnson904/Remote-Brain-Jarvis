@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     # create or update handoffs, but only the owner token (api_token) may approve or reject proposals.
     assistant_tokens: str = ""
     model_tag: str = "jarvis"
+    # Coding sessions in chat (jarvis/agents.py). They use the login of the `claude` / `codex` CLI on this machine.
+    # With use_subscription, the agents don't see ANTHROPIC_API_KEY / OPENAI_API_KEY, so a subscription login is
+    # used instead of a pay-per-token key.
+    agent_use_subscription: bool = True
+    agent_claude_model: str = ""  # empty: Claude Code's own default
+    agent_codex_model: str = ""   # empty: Codex's own default
+    agent_max_turns: int = 50
 
     @property
     def root(self) -> Path:

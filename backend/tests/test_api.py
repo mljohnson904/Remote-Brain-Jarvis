@@ -175,7 +175,7 @@ def test_providers_listed(client, monkeypatch):
     r = client.get("/api/providers").json()
     assert r["default"] == "claude"
     ids = {p["id"]: p for p in r["providers"]}
-    assert set(ids) == {"claude", "chatgpt"} and ids["chatgpt"]["configured"] is True
+    assert set(ids) == {"claude", "chatgpt", "claude-code", "codex"} and ids["chatgpt"]["configured"] is True
 
 
 def test_chat_rejects_unknown_provider(client):

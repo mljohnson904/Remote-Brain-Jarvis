@@ -151,11 +151,15 @@ Reverts every commit with that `RB-Change`. If a later change touched the same l
 The chat destinations the app can switch between.
 ```json
 {"default": "claude",
- "providers": [{"id": "claude", "label": "Claude", "model": "claude-opus-5-5", "configured": true},
-               {"id": "chatgpt", "label": "ChatGPT", "model": "gpt-5", "configured": false}]}
+ "providers": [{"id": "claude", "label": "Claude", "kind": "model", "model": "claude-opus-5-5", "configured": true},
+               {"id": "chatgpt", "label": "ChatGPT", "kind": "model", "model": "gpt-5", "configured": false},
+               {"id": "claude-code", "label": "Claude Code", "kind": "agent", "model": "", "configured": true},
+               {"id": "codex", "label": "Codex", "kind": "agent", "model": "", "configured": true}]}
 ```
-`configured` is a best-effort check that the server has credentials for that provider. Show unconfigured ones
-disabled, with a hint that the server needs its key.
+`configured` is a best-effort check that the server has credentials for that provider (for agents: that the
+SDK or CLI is installed; whether it's logged in shows up as an `error` on the first message). Show unconfigured
+ones disabled, with a hint. `kind` is `model` (answers from the brain, can't change anything) or `agent` (a coding
+session that reads files, runs commands and edits code). Make the difference visible.
 
 ### `POST /api/chat` (server-sent events)
 Request:
@@ -173,6 +177,23 @@ assistant message so the UI can label replies. A missing key for the chosen prov
 `files` adds brain files to the context on top of the core set (protocol, profile, preferences, decisions,
 open questions, index).
 
+**Agent providers (`claude-code`, `codex`): coding sessions.** Claude Code runs through the Claude Agent SDK,
+Codex through `codex exec`. Each works in its own Git worktree of this repo on branch `agent/claude-code` or
+`agent/codex` (never `main`; pushing to main, force-pushing and resetting main are blocked), keeps its own
+conversation, and uses the CLI's own login on the server, so a Claude or ChatGPT subscription works with no API
+key. Differences from the model providers:
+- send `session` (the id from the previous reply's `session` event) to continue; omit it to start a new session.
+  Only the last user message is used; `messages` before it are ignored, as the agent has its own history.
+  Keep one `session` per agent provider; a switch to a model provider and back can resume the agent's session;
+- no `context` event. The stream starts with `event: session data: {"id": "...", "provider": "codex",
+  "branch": "agent/codex"}`, then `text` and `tool` events in any order, then `done` (which also carries
+  `session` and `branch`). `tool` is `{"name": "Bash", "summary": "pytest -q"}`: show it as a compact activity
+  line, not as reply text;
+- one turn at a time per agent: a second request while one runs gets `error` with code `busy`. Other codes:
+  `agent_unavailable` (CLI missing, not logged in, worktree failed) and `agent_error`;
+- a turn can take minutes. Keep the Stop button: aborting the request stops streaming (the agent may finish its
+  current step).
+
 Response is `text/event-stream`. Events, in order:
 ```
 event: context   data: {"files": ["PROTOCOL.md", "memory/profile.md", ...]}
@@ -180,7 +201,7 @@ event: text      data: {"text": "partial answer chunk"}        (repeated)
 event: done      data: {"provider": "claude", "stop_reason": "end_turn", "model": "...", "usage": {...}}
 ```
 or, at any point, `event: error  data: {"message": "...", "code": "auth|rate_limit|api|connection|internal"}`,
-which ends the stream. Because this is a POST, use `fetch` and read `response.body`, not `EventSource`:
+which ends the stream (agent providers add the codes `busy`, `agent_unavailable` and `agent_error`). Because this is a POST, use `fetch` and read `response.body`, not `EventSource`:
 
 ```ts
 const res = await fetch(`${API}/api/chat`, {

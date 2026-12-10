@@ -1,5 +1,11 @@
 # Claude: technical decisions (newest first)
 
+- 2026-12-10 · Coding sessions: Claude Code through the Claude Agent SDK, Codex through `codex exec --json`, both as
+  `/api/chat` providers with `kind: agent`. Each gets its own Git worktree on `agent/<name>` so it can't disturb
+  the server's checkout or main; Bash pushes to main / force-pushes / resets are denied. They use the CLIs' own
+  login, and API keys are hidden from them by default, because the owner asked to use subscriptions instead of
+  paying per token. One turn at a time per agent.
+
 - 2026-12-10 · Owner asked to switch chat between Claude and ChatGPT. One `/api/chat` with a `provider`
   field; both stream identical SSE events from the same brain context, and history is plain text so a
   conversation can switch midway. ChatGPT uses the OpenAI SDK's Chat Completions streaming, model set by

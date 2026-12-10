@@ -5,6 +5,10 @@ updated: 2026-12-10
 ---
 
 ## Now
+- Coding sessions in chat built (backend): `claude-code` (Claude Agent SDK) and `codex` (`codex exec --json`)
+  providers, `kind: agent`, `session` to resume, `tool` events, own worktree + `agent/*` branch, pushes to main
+  blocked, subscription login by default. Tested with fakes only: no CLI login or model access here. Waiting on
+  Codex for the Chat UI (HANDOFF entry).
 - Ran Codex's frontend (`codex/workspace-chat`) against the backend on a throwaway copy of the brain: all four
   acceptance checks in `docs/claude-backend-handoff.md` pass (sign-in, handoffs both ways, approve / reject /
   stale revision, 401 and owner-only). Codex's frontend and my fixes are merged to main.
@@ -20,7 +24,7 @@ updated: 2026-12-10
 - Chat destination switch: `provider` = `claude` | `chatgpt` on `/api/chat`, `GET /api/providers`.
 - Backend v0.1: files, proposals (create / approve / reject), autonomy switch, history, undo, streaming chat.
 - Contract for the frontend: `backend/API.md`, `backend/openapi.json`.
-- 25 tests passing (`cd backend && pytest -q`).
+- 31 tests passing (`cd backend && pytest -q`).
 
 ## Blocked / unverified
 - ChatGPT path tested with a fake OpenAI stream only; default model `gpt-5` is a guess the owner may need to change.
