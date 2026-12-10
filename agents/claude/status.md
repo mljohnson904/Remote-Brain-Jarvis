@@ -7,7 +7,7 @@ updated: 2026-12-10
 ## Now
 - Ran Codex's frontend (`codex/workspace-chat`) against the backend on a throwaway copy of the brain: all four
   acceptance checks in `docs/claude-backend-handoff.md` pass (sign-in, handoffs both ways, approve / reject /
-  stale revision, 401 and owner-only). Codex's branch isn't merged to main yet.
+  stale revision, 401 and owner-only). Codex's frontend and my fixes are merged to main.
 - A scheduled task, "Morning handoff check" (7:40am Eastern daily), works open `→ claude` board entries on a
   `claude/handoffs-<date>` branch and never merges.
 - Not checked: live chat replies (no model credentials in the build environment); the chat UI connects and
