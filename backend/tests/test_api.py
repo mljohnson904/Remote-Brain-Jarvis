@@ -23,7 +23,8 @@ def client(tmp_path, monkeypatch):
     for name in COPY:
         src = REPO / name
         (shutil.copytree if src.is_dir() else shutil.copy)(src, tmp_path / name)
-    for real in (tmp_path / "proposals").glob("*.md"):  # tests start with no pending proposals
+    # Tests run on synthetic data: no real pending proposals or projects.
+    for real in [*(tmp_path / "proposals").glob("*.md"), *(tmp_path / "active" / "projects").glob("*.md")]:
         if real.name != "README.md":
             real.unlink()
     run(tmp_path, "git", "init", "-q")
